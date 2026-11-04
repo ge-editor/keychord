@@ -217,7 +217,7 @@ func (r *RootNode) Reset() {
 	r.keyStatus = ""
 }
 
-var dispatchSeq uint64
+// var dispatchSeq uint64
 
 /* func nextDispatchID() uint64 {
 	dispatchSeq++
