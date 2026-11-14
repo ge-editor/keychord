@@ -3,6 +3,7 @@ package keychord
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"unicode"
@@ -276,6 +277,33 @@ func normalizeAltEnter(k KeySpec) KeySpec {
 	return k
 }
 
+// backspaceKey is the key that the name "Backspace" is bound to.
+var backspaceKey = func() tcell.Key {
+	d, _ := Decode("Backspace")
+	return d.Key
+}()
+
+// normalizeAltBackspace makes the Backspace that comes with Alt match a
+// binding of "Alt+Backspace".
+//
+// A terminal sends Alt+Backspace as ESC DEL (1b 7f), or ESC BS (1b 08). The
+// input parser may report it with the key 127 (DEL) or 8 (Ctrl-H) instead of
+// the Backspace key, or as Alt+Ctrl, so it would never match.
+func normalizeAltBackspace(k KeySpec) KeySpec {
+	if k.Mod&tcell.ModAlt == 0 {
+		return k
+	}
+
+	switch {
+	case k.Key == backspaceKey,
+		k.Key == tcell.Key(127), // DEL
+		k.Key == tcell.KeyCtrlH, // BS
+		k.Key == tcell.KeyRune && (k.Str == "\x7f" || k.Str == "\b"):
+		return KeySpec{Key: backspaceKey, Mod: k.Mod &^ tcell.ModCtrl}
+	}
+	return k
+}
+
 // Dispatch 入力イベントに応じてキーバインドを実行
 func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 	/*id := nextDispatchID()
@@ -303,11 +331,11 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 		r, _ := utf8.DecodeRuneInString(s)
 		s = string(NormalizeLocaleASCII(r))
 	}
-	k := normalizeAltEnter(KeySpec{
+	k := normalizeAltBackspace(normalizeAltEnter(KeySpec{
 		Key: ev.Key(),
 		Str: s, // ev.Str(),
 		Mod: ev.Modifiers(),
-	})
+	}))
 
 	if r.current == nil {
 		r.current = r.root
@@ -339,6 +367,14 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 			"from", nodeName(r.current),
 			"key", k,
 		) */
+
+		// Keys with a modifier or without a character that nothing is bound to:
+		// the log shows what the terminal really sent.
+		if k.Key != tcell.KeyRune || k.Mod != 0 {
+			slog.Debug("key not bound",
+				"key", int(k.Key), "name", tcell.KeyNames[k.Key],
+				"mod", int(k.Mod), "str", fmt.Sprintf("%q", k.Str))
+		}
 
 		// 存在しないキーなら状態リセット
 		result := DispatchNotFound
