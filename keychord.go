@@ -213,6 +213,12 @@ func (r *RootNode) bindKeys(keyStrs []string, action KeyAction) error {
 }
 
 // Reset 現在のノードを初期化
+// InPrefix reports whether a key sequence has begun: the keys typed so far
+// are the prefix of a binding, and the next key continues it.
+func (r *RootNode) InPrefix() bool {
+	return r.current != r.root
+}
+
 func (r *RootNode) Reset() {
 	r.current = r.root
 	r.keyStatus = ""
