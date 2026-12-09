@@ -356,13 +356,21 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 		) */
 
 		keyStr, dispatchResult := r.keyEvent(ev)
-		if dispatchResult == DispatchExecuted {
+		switch dispatchResult {
+		case DispatchExecuted:
 			r.appendKeyStatus(&KeyNode{KeyStr: keyStr})
 			s := r.keyStatus
 			// Reset
 			r.keyStatus = ""
 			r.current = r.root
 			return s, DispatchExecuted
+		case DispatchPrefix:
+			// The function waits for the next key of a sequence of its own
+			// (a viewer's keymap of its own, at the Esc of Esc w): it is
+			// passed on as a prefix, so that the dispatch layers wait too
+			// and do not reset the keymaps (ResetAllRootNodes) before the
+			// next key. keyStr is the sequence so far.
+			return keyStr, DispatchPrefix
 		}
 	}
 
