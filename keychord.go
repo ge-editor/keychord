@@ -337,11 +337,11 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 		r, _ := utf8.DecodeRuneInString(s)
 		s = string(NormalizeLocaleASCII(r))
 	}
-	k := normalizeAltBackspace(normalizeAltEnter(KeySpec{
+	k := normalizeAltBackspace(normalizeAltEnter(normalizeKittyCtrl(KeySpec{
 		Key: ev.Key(),
 		Str: s, // ev.Str(),
 		Mod: ev.Modifiers(),
-	}))
+	})))
 
 	if r.current == nil {
 		r.current = r.root
