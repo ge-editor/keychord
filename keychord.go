@@ -23,12 +23,12 @@ var (
 )
 
 type DecodedKey struct {
-	Key tcell.Key     // 特殊キー
-	Str string        // printable 文字
+	Key tcell.Key     // special key
+	Str string        // printable characters
 	Mod tcell.ModMask // ctrl / alt / shift
 }
 
-// KeySpec を返すユーティリティ
+// KeySpec returns the KeySpec for d.
 func (d DecodedKey) KeySpec() KeySpec {
 	return KeySpec{
 		Key: d.Key,
@@ -40,7 +40,6 @@ func (d DecodedKey) KeySpec() KeySpec {
 func Decode(s string) (DecodedKey, error) {
 	var out DecodedKey
 	if s == "" {
-		// gelog.Key("[Decode:invalid]", "reason", "empty", "s", s)
 		return out, ErrInvalidKeyEvent
 	}
 
@@ -64,15 +63,13 @@ func Decode(s string) (DecodedKey, error) {
 	}
 
 	if keyPart == "" {
-		// gelog.Key("keyPart is blank, invalid", "keyPart", keyPart, "s", s)
 		return out, ErrInvalidKeyEvent
 	}
 
 	// Specila Keys
-	// "Delete", "Esc", ... tcell/v3 の key.go を見てね
+	// "Delete", "Esc", ... see key.go in tcell/v3
 	for k, name := range tcell.KeyNames {
 		if strings.EqualFold(keyPart, name) {
-			// gelog.Key("Special key", "s", s, "KeyName", name)
 			out.Key = k
 			return out, nil
 		}
@@ -105,42 +102,35 @@ func Decode(s string) (DecodedKey, error) {
 				return out, nil
 			}
 			if code == 0 { // ^@ (^Space)
-				// gelog.Key("^@ (^Space)", "r", r, "s", s, "code", code, "str", out.Str, "key", out.Key, "spec", out.KeySpec())
 				out = DecodedKey{Key: 256, Str: " ", Mod: tcell.ModCtrl}
 				return out, nil
 			}
 			if code >= 28 && code <= 31 { // ^\, ^], ^^, ^_ (^/)
-				// gelog.Key("code: 28 to 31", "r", r, "s", s, "code", code, "str", out.Str, "key", out.Key, "spec", out.KeySpec())
 				out = DecodedKey{Key: 256, Str: string(r), Mod: tcell.ModCtrl}
 				return out, nil
 			}
 			if lower >= 'a' && lower <= 'z' {
 				out.Key = tcell.Key(lower - 'a' + rune(tcell.KeyCtrlA))
-				// gelog.Key("Ctrl+A to Ctrl+Z", "r", r, "s", s, "code", code, "str", out.Str, "key", out.Key, "spec", out.KeySpec())
 				return out, nil
 			}
-			// Ctrl + 非ASCII → 無効
+			// Ctrl + non-ASCII → invalid
 			// key: 0
-			// gelog.Key("Ctrl + Non ASCII: invalid", "r", r, "s", s, "code", code, "str", out.Str, "key", out.Key, "spec", out.KeySpec())
 			return out, ErrInvalidKeyEvent
 		}
 
-		// Rune 普通の文字
+		// Rune: an ordinary character
 		out.Key = tcell.KeyRune
 		out.Str = keyPart
-		// gelog.Key("Rune (standard string)", "s", s, "str", out.Str)
 		return out, nil
 	}
 
-	// 3) Unicode 1文字
+	// 3) a single Unicode character
 	if utf8.RuneCountInString(keyPart) == 1 {
 		out.Key = tcell.KeyRune
 		out.Str = keyPart
-		// gelog.Key("Unicode (a charactor)", "s", s, "str", out.Str)
 		return out, nil
 	}
 
-	// gelog.Key("Invalid", "s", s)
 	return out, ErrInvalidKeyEvent
 }
 
@@ -148,17 +138,13 @@ type RootNode struct {
 	root      *KeyNode
 	current   *KeyNode
 	keyStatus string
-	keyEvent  func(tcell.EventKey) (string, KeyDispatchTransition) // ユーザー独自のキーイベント関数が必要な場合
+	keyEvent  func(tcell.EventKey) (string, KeyDispatchTransition) // for when a custom key event function is needed
 }
 
 var rootNodes []*RootNode
 
 func ResetAllRootNodes() {
-	// gelog.Key("[KeyDispatch:ResetAllRootNodes]", "count", len(rootNodes))
-
 	for _, r := range rootNodes {
-		// gelog.Key("[KeyDispatch:ResetRoot]", "index", i)
-
 		r.Reset()
 	}
 }
@@ -178,9 +164,8 @@ func (r *RootNode) BindKeyEvent(f func(tcell.EventKey) (string, KeyDispatchTrans
 	r.keyEvent = f
 }
 
-// bindKeys は KeyStr 配列に対してアクションを登録する
-// action は DispatchResult を返すように変更して非同期 / Blocking を制御可能
-// func (r *RootNode) bindKeys(keyStrs []string, action func()) error {
+// bindKeys registers action for the KeyStr sequence.
+// action could be changed to return a DispatchResult to control async / blocking behavior.
 func (r *RootNode) bindKeys(keyStrs []string, action KeyAction) error {
 	if len(keyStrs) == 0 {
 		return errors.New("empty key sequence")
@@ -200,7 +185,7 @@ func (r *RootNode) bindKeys(keyStrs []string, action KeyAction) error {
 			node.Next[k.KeySpec()] = next
 		}
 
-		// KeyStr をセット（作成時のみ）
+		// Set KeyStr (only when created)
 		if next.KeyStr == "" {
 			next.KeyStr = ks
 		}
@@ -212,32 +197,25 @@ func (r *RootNode) bindKeys(keyStrs []string, action KeyAction) error {
 	return nil
 }
 
-// Reset 現在のノードを初期化
 // InPrefix reports whether a key sequence has begun: the keys typed so far
 // are the prefix of a binding, and the next key continues it.
 func (r *RootNode) InPrefix() bool {
 	return r.current != r.root
 }
 
+// Reset returns to the root node and clears the key status.
 func (r *RootNode) Reset() {
 	r.current = r.root
 	r.keyStatus = ""
 }
 
-// var dispatchSeq uint64
-
-/* func nextDispatchID() uint64 {
-	dispatchSeq++
-	return dispatchSeq
-} */
-
 type KeyDispatchTransition int
 
 const (
-	DispatchNotFound           KeyDispatchTransition = iota // 該当するキーがない
-	DispatchPrefix                                          // プレフィックスキーで次の入力を待つ
-	DispatchExecuted                                        // アクション実行済み
-	DispatchInvalidAfterPrefix                              // プレフィックス後に無効なキー
+	DispatchNotFound           KeyDispatchTransition = iota // no matching key
+	DispatchPrefix                                          // prefix key; waiting for the next input
+	DispatchExecuted                                        // action executed
+	DispatchInvalidAfterPrefix                              // invalid key after a prefix
 )
 
 func (r KeyDispatchTransition) String() string {
@@ -254,16 +232,6 @@ func (r KeyDispatchTransition) String() string {
 		return fmt.Sprintf("DispatchTransition(%d)", int(r))
 	}
 }
-
-/* func nodeName(n *KeyNode) string {
-	if n == nil {
-		return "<nil>"
-	}
-	if n.KeyStr == "" {
-		return "<root>"
-	}
-	return n.KeyStr
-} */
 
 // normalizeAltEnter turns Ctrl+Alt+m into Alt+Enter.
 //
@@ -310,28 +278,10 @@ func normalizeAltBackspace(k KeySpec) KeySpec {
 	return k
 }
 
-// Dispatch 入力イベントに応じてキーバインドを実行
+// Dispatch runs the key binding for the input event.
 func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
-	/*id := nextDispatchID()
-
-	 gelog.Key("[KeyDispatch:start]",
-		"id", id,
-		"key", ev.Key(),
-		"str", ev.Str(),
-		"mod", ev.Modifiers(),
-		"current", nodeName(r.current),
-	) */
-
-	/* defer func() {
-		gelog.Key("[KeyDispatch:end]",
-			"id", id,
-			"current", nodeName(r.current),
-			"status", r.keyStatus,
-		)
-	}() */
-
-	// 全角ASCII文字、日本語母音 preedit を吸収
-	// 余分な Enter 入力が追加になるが、入力の流れが止まることを多少改善か
+	// Absorb full-width ASCII characters and Japanese vowel preedit.
+	// This adds an extra Enter input, but it may somewhat reduce stalls in the input flow.
 	s := ev.Str()
 	if len(s) > 2 {
 		r, _ := utf8.DecodeRuneInString(s)
@@ -347,14 +297,8 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 		r.current = r.root
 	}
 
-	// ユーザー独自のキーイベント関数が登録されている場合
+	// When a custom key event function is registered
 	if r.keyEvent != nil {
-		/* gelog.Key("[KeyDispatch:user-function]",
-			"id", id,
-			"from", nodeName(r.current),
-			"key", k,
-		) */
-
 		keyStr, dispatchResult := r.keyEvent(ev)
 		switch dispatchResult {
 		case DispatchExecuted:
@@ -376,76 +320,43 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 
 	node, ok := r.current.Next[k]
 	if !ok {
-		/* gelog.Key("[KeyDispatch:not-found]",
-			"id", id,
-			"from", nodeName(r.current),
-			"key", k,
-		) */
-
 		// Keys with a modifier or without a character that nothing is bound to:
 		// the log shows what the terminal really sent.
 		if k.Key != tcell.KeyRune || k.Mod != 0 {
 			slog.Debug("key not bound",
 				"key", int(k.Key), "name", tcell.KeyNames[k.Key],
-				"mod", int(k.Mod), "str", fmt.Sprintf("%q", k.Str))
+				"mod", int(k.Mod), "str", k.Str)
 		}
 
-		// 存在しないキーなら状態リセット
+		// Reset the state if the key does not exist
 		result := DispatchNotFound
 		if r.current != r.root {
-			// 入力途中でキーが存在しなかった
+			// the key did not exist partway through a sequence
 			result = DispatchInvalidAfterPrefix
 		}
-		// 状態リセット
+		// Reset the state
 		r.keyStatus = ""
 		r.current = r.root
 		return r.keyStatus, result
 	}
 
-	/* gelog.Key("[KeyDispatch:found]",
-		"id", id,
-		"from", nodeName(r.current),
-		"to", nodeName(node),
-		"hasAction", node.Action != nil,
-		"hasNext", len(node.Next) > 0,
-	) */
-
 	if node.Action != nil {
-		/* gelog.Key("[KeyDispatch:action]",
-			"id", id,
-			"key", node.KeyStr,
-		) */
-
 		res := node.Action()
-
-		/* gelog.Key("[KeyDispatch:action-result]",
-			"id", id,
-			"result", res,
-		) */
 
 		if res == DispatchExecuted {
 			r.Reset()
-			// gelog.Key("[KeyDispatch:reset]", "id", id)
 		}
 		return r.keyStatus, res
 	}
 
 	if len(node.Next) > 0 {
-		/* gelog.Key("[KeyDispatch:prefix]",
-			"id", id,
-			"to", nodeName(node),
-			"candidates", r.Candidates(),
-		) */
-
-		// gelog.Key("プレフィックスキー → 次の入力待ち")
-		// プレフィックスキー → 次の入力待ち
+		// Prefix key → wait for the next input
 		r.current = node
 		r.appendKeyStatus(node)
 		return r.keyStatus, DispatchPrefix
 	}
 
-	// gelog.Key("到達不能だが安全策")
-	// 到達不能だが安全策
+	// Unreachable, but kept as a safeguard
 	r.keyStatus = ""
 	r.current = r.root
 	return r.keyStatus, DispatchNotFound
@@ -456,7 +367,6 @@ func (r *RootNode) appendKeyStatus(n *KeyNode) {
 		r.keyStatus += " "
 	}
 	r.keyStatus += formatMods(n.KeyStr)
-	// gelog.Key("KeyStatus", r.keyStatus)
 }
 
 func (r *RootNode) Candidates() []string {
@@ -477,7 +387,7 @@ type binder struct {
 	keys []string
 }
 
-// Bind 単一キーまたは階層キー列にアクションを登録
+// Bind registers an action for a single key or a key sequence.
 func (r *RootNode) Bind(keys ...string) *binder {
 	return &binder{root: r, keys: keys}
 }
@@ -505,7 +415,7 @@ type KeyNode struct {
 	KeyStr string
 }
 
-// newKeyNode 作成
+// newKeyNode creates a KeyNode.
 func newKeyNode() *KeyNode {
 	return &KeyNode{
 		Next: make(map[KeySpec]*KeyNode),
@@ -520,7 +430,7 @@ func formatMods(s string) string {
 		{"ctrl+", "C-"},
 		{"alt+", "M-"},
 		{"shift+", "S-"},
-		{"meta+", "Meta-"}, // or "M-" にするならここを調整
+		{"meta+", "Meta-"}, // adjust here to use "M-" instead
 	}
 
 	ls := strings.ToLower(s)
