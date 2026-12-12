@@ -9,7 +9,7 @@ package keychord
 // To avoid chord mismatch, normalize five vowels
 // and 'n' back to ASCII.
 func NormalizeLocaleASCII(r rune) rune {
-	// Full-width ASCII: U+FF01 ～ U+FF5E
+	// Full-width ASCII: U+FF01 to U+FF5E
 	if r >= '！' && r <= '～' {
 		r -= 0xFEE0
 	}
