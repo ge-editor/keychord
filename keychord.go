@@ -3,7 +3,6 @@ package keychord
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"sort"
 	"strings"
 	"unicode"
@@ -322,11 +321,13 @@ func (r *RootNode) Dispatch(ev tcell.EventKey) (string, KeyDispatchTransition) {
 	if !ok {
 		// Keys with a modifier or without a character that nothing is bound to:
 		// the log shows what the terminal really sent.
-		if k.Key != tcell.KeyRune || k.Mod != 0 {
-			slog.Debug("key not bound",
-				"key", int(k.Key), "name", tcell.KeyNames[k.Key],
-				"mod", int(k.Mod), "str", k.Str)
-		}
+		/*
+			if k.Key != tcell.KeyRune || k.Mod != 0 {
+				slog.Debug("key not bound",
+					"key", int(k.Key), "name", tcell.KeyNames[k.Key],
+					"mod", int(k.Mod), "str", k.Str)
+			}
+		*/
 
 		// Reset the state if the key does not exist
 		result := DispatchNotFound
