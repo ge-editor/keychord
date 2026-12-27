@@ -23,7 +23,8 @@ func TestNormalizeKittyCtrl(t *testing.T) {
 		in   KeySpec
 		want KeySpec
 	}{
-		{rune_("/", ctrl), spec("Ctrl+_")},
+		{rune_("`", ctrl), spec("Ctrl+`")},
+{rune_("/", ctrl), spec("Ctrl+_")},
 		{rune_("-", ctrl|shift), spec("Ctrl+_")},
 		{rune_("_", ctrl|shift), spec("Ctrl+_")},
 		{rune_("/", ctrl|alt), rune_("_", ctrl|alt)}, // Alt is kept

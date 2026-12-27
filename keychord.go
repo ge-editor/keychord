@@ -108,6 +108,12 @@ func Decode(s string) (DecodedKey, error) {
 				out = DecodedKey{Key: 256, Str: string(r), Mod: tcell.ModCtrl}
 				return out, nil
 			}
+			if r == '`' {
+				// Only a terminal with the kitty keyboard protocol tells it
+				// from Ctrl+Space; the others send NUL for both.
+				out.Key, out.Str = tcell.KeyRune, "`"
+				return out, nil
+			}
 			if lower >= 'a' && lower <= 'z' {
 				out.Key = tcell.Key(lower - 'a' + rune(tcell.KeyCtrlA))
 				return out, nil
